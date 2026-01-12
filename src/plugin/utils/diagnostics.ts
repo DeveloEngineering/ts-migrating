@@ -1,17 +1,21 @@
-import ts from 'typescript/lib/tsserverlibrary';
-import { PLUGIN_DIAGNOSTIC_TAG } from '../constants/PLUGIN_DIAGNOSTIC_TAG';
+import ts from "typescript/lib/tsserverlibrary";
+import { PLUGIN_DIAGNOSTIC_TAG } from "../constants/PLUGIN_DIAGNOSTIC_TAG";
 
 const serializeDiagnosticMessageText = (
-  m: ts.DiagnosticRelatedInformation['messageText'],
+  m: ts.DiagnosticRelatedInformation["messageText"],
 ): string => {
-  if (typeof m === 'string') return m;
+  if (typeof m === "string") return m;
   const serializedNext =
-    m.next === undefined ? '' : m.next.map(chain => serializeDiagnosticMessageText(chain)).join('');
+    m.next === undefined
+      ? ""
+      : m.next.map((chain) => serializeDiagnosticMessageText(chain)).join("");
 
   return m.messageText + serializedNext;
 };
 
-export const serializeDiagnostic = (d: ts.DiagnosticRelatedInformation): string =>
+export const serializeDiagnostic = (
+  d: ts.DiagnosticRelatedInformation,
+): string =>
   `${d.code}/${d.start}/${d.length}/${d.file}/${d.category}/${serializeDiagnosticMessageText(d.messageText)}`;
 
 export const brandifyDiagnostic = (
@@ -24,7 +28,7 @@ export const brandifyDiagnostic = (
       code: d.code,
       messageText: PLUGIN_DIAGNOSTIC_TAG,
       next: [
-        typeof d.messageText === 'string'
+        typeof d.messageText === "string"
           ? {
               category: d.category,
               code: d.code,
@@ -44,7 +48,10 @@ const findNextNonCommentLine = (
   // typescript ast has no comments! so find the first AST node's line number that is after `fromLine`
   let found: number | undefined;
   const visit = (node: ts.Node) => {
-    const { line } = ts.getLineAndCharacterOfPosition(sourceFile, node.pos);
+    const { line } = ts.getLineAndCharacterOfPosition(
+      sourceFile,
+      node.getStart(sourceFile),
+    );
     if (found !== undefined) return node;
     if (line > fromLine) {
       found = line;
@@ -77,9 +84,11 @@ export const getUnmarkedDiagnostics = (
   const markedLineNumbers = new Set(
     directiveComments
       .map(({ position }) => getLineNumberByPosition(position))
-      .map(markerCommentLineNumber => findNextNonCommentLine(sourceFile, markerCommentLineNumber)),
+      .map((markerCommentLineNumber) =>
+        findNextNonCommentLine(sourceFile, markerCommentLineNumber),
+      ),
   );
-  return newlyIntroducedDiagnostics.filter(d => {
+  return newlyIntroducedDiagnostics.filter((d) => {
     if (d.start === undefined) return true;
 
     return !markedLineNumbers.has(getLineNumberByPosition(d.start));
@@ -101,8 +110,8 @@ export const getUnusedDirectiveComments = (
   const newlyIntroducedDiagnosticsLineNumbers = new Set(
     newlyIntroducedDiagnostics
       .map(({ start }) => start)
-      .filter(startPosition => startPosition !== undefined)
-      .map(startPosition => getLineNumberByPosition(startPosition)),
+      .filter((startPosition) => startPosition !== undefined)
+      .map((startPosition) => getLineNumberByPosition(startPosition)),
   );
 
   return directiveComments.filter(({ position }) => {
